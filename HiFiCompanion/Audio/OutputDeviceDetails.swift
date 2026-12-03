@@ -91,6 +91,27 @@ enum TapClockPolicy {
     }
 }
 
+/// Where the tap's buffers sit in the aggregate IOProc's input list. Pure; unit-tested.
+///
+/// The private aggregate is DAC sub-device + tap. Core Audio lists the sub-device's own input
+/// streams first and the tap's after them. A plain DAC has no inputs, so the tap is buffer 0;
+/// an audio interface (Audient EVO8: 6 inputs) puts its mic / line inputs first, and copying
+/// buffer 0 played those inputs (silence) instead of the music (2026-12-03). The tap's buffers
+/// are taken from the end of the list, so a failed or stale count of the device's inputs
+/// cannot point at them.
+enum TapInputLayout {
+    /// Buffers the tap delivers: one interleaved buffer, or one per channel.
+    static func tapBufferCount(interleaved: Bool, channels: Int) -> Int {
+        interleaved ? 1 : max(channels, 1)
+    }
+
+    /// Index of the tap's first buffer; nil when the cycle carries no full set of tap buffers.
+    static func tapBufferStart(inputBufferCount: Int, tapBufferCount: Int) -> Int? {
+        let tapBuffers = max(tapBufferCount, 1)
+        return inputBufferCount >= tapBuffers ? inputBufferCount - tapBuffers : nil
+    }
+}
+
 /// Tap level for the Diagnostics meter. Pure; unit-tested.
 enum SignalLevel {
     /// Bottom of the meter scale.

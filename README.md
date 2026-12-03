@@ -7,7 +7,7 @@
 A macOS menu-bar companion for listening on a hardware DAC.
 
 - **System-wide PEQ**: up to 10 parametric bands (peaking, low shelf, high shelf) on whatever other apps play to your DAC, through a Core Audio process tap. No virtual audio device, no loopback hop.
-- **Apple Music sample rate / bit depth matching**: switches the DAC to the current Music track's sample rate and bit depth (e.g. 44.1 kHz / 16-bit → 96 kHz / 24-bit) at each track change, only while Music is the only app using the DAC.
+- **Apple Music sample rate / bit depth matching**: switches the DAC to the current Music track's sample rate and bit depth (e.g. 44.1 kHz → 96 kHz / 24-bit; 16-bit tracks play losslessly in the DAC's 24-bit mode) at each track change, only while Music is the only app using the DAC.
 - **Sine sweep**: press and drag on the EQ graph to hear a tone, find peaks and dips by ear, and fix them with one click.
 
 It is not a music player.

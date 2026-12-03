@@ -37,11 +37,19 @@ final class FormatParserTests: XCTestCase {
         twentyFour.mSampleRate = 44_100
         twentyFour.mBitsPerChannel = 24
 
-        let exact = PhysicalFormatChooser.choose(
+        // 16-bit is offered too (Audient EVO8), yet 16-bit content still goes into 24.
+        let bothOffered = PhysicalFormatChooser.choose(
             requested: AudioFormatInfo(sampleRate: 44_100, bitDepth: 16),
             available: [sixteen, twentyFour]
         )
-        XCTAssertEqual(exact?.mBitsPerChannel, 16)
+        XCTAssertEqual(bothOffered?.mBitsPerChannel, 24)
+
+        // A 16-bit-only device keeps 16.
+        let sixteenOnly = PhysicalFormatChooser.choose(
+            requested: AudioFormatInfo(sampleRate: 44_100, bitDepth: 16),
+            available: [sixteen]
+        )
+        XCTAssertEqual(sixteenOnly?.mBitsPerChannel, 16)
 
         let padded = PhysicalFormatChooser.choose(
             requested: AudioFormatInfo(sampleRate: 44_100, bitDepth: 16),

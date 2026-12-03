@@ -124,6 +124,9 @@ final class PassThroughBridge: @unchecked Sendable {
     private var peakDecayDeadline = Date.distantPast
     private var asbd = AudioStreamBasicDescription()
     private var channelCount: Int = 2
+    /// Buffers the tap fills at the end of the aggregate's input list (after an audio
+    /// interface's own inputs). Set before IO starts. See `TapInputLayout`.
+    private var tapBufferCount = 1
     /// Sample rate the tap/aggregate was opened at (for SB-change rebuild detection).
     private var openedSampleRate: Double = 0
 
@@ -369,6 +372,12 @@ final class PassThroughBridge: @unchecked Sendable {
         let driftCompensation = tapDriftCompensation ?? TapClockPolicy.driftCompensation(transportType: transport)
         log.info("Tap drift compensation \(driftCompensation ? "on" : "off", privacy: .public) (transport \(transport, privacy: .public))")
 
+        tapBufferCount = TapInputLayout.tapBufferCount(interleaved: !isNonInterleaved, channels: channelCount)
+        let dacInputs = Self.inputBufferCount(outputDeviceID)
+        if dacInputs > 0 {
+            AudioEventLog.shared.write("Output has \(dacInputs) input stream(s); reading the tap after them")
+        }
+
         let aggregateUID = UUID().uuidString
         let aggregateDescription: [String: Any] = [
             kAudioAggregateDeviceNameKey: "HiFiCompanionProcessTap",
@@ -395,6 +404,12 @@ final class PassThroughBridge: @unchecked Sendable {
             throw PassThroughError.tap(aggStatus, "creating private aggregate for tap+DAC")
         }
         aggregateID = aggregate
+        let aggregateInputs = Self.inputBufferCount(aggregate)
+        if aggregateInputs != dacInputs + tapBufferCount {
+            AudioEventLog.shared.write(
+                "Aggregate input layout unexpected: \(aggregateInputs) buffer(s), expected \(dacInputs) output input(s) + \(tapBufferCount) tap"
+            )
+        }
 
         // Use Core Audio's internal queue (nil). Targeting our control `queue` deadlocks:
         // start() runs inside queue.sync while AudioDeviceStart needs the IOProc to run.
@@ -579,10 +594,17 @@ final class PassThroughBridge: @unchecked Sendable {
         // advances the expected sample times (else the next cycle would look like a dropout).
         // Each side advances by its own buffer size.
         let outFrames = Int(outABL.first?.mDataByteSize ?? 0) / (MemoryLayout<Float>.size * floatsPerFrame)
-        let inFrames = input.map {
-            Int(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: $0)).first?.mDataByteSize ?? 0)
-                / (MemoryLayout<Float>.size * floatsPerFrame)
-        } ?? 0
+        // The DAC's own input streams (audio interfaces) come first; the tap follows them.
+        let inABLOrNil = input.map { UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: $0)) }
+        let tapStart = inABLOrNil.flatMap {
+            TapInputLayout.tapBufferStart(inputBufferCount: $0.count, tapBufferCount: tapBufferCount)
+        }
+        let inFrames: Int
+        if let inABLOrNil, let tapStart {
+            inFrames = Int(inABLOrNil[tapStart].mDataByteSize) / (MemoryLayout<Float>.size * floatsPerFrame)
+        } else {
+            inFrames = 0
+        }
         checkContinuity(
             inputTime: inputTime.pointee,
             inputFrames: inFrames > 0 ? inFrames : outFrames,
@@ -590,9 +612,9 @@ final class PassThroughBridge: @unchecked Sendable {
             outputFrames: outFrames
         )
 
-        guard let input else { return }
-        let inABL = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-        guard let first = inABL.first, first.mData != nil, first.mDataByteSize > 0 else { return }
+        guard let inABL = inABLOrNil, let tapStart else { return }
+        let first = inABL[tapStart]
+        guard first.mData != nil, first.mDataByteSize > 0 else { return }
 
         lastAggregateRenderHostTime = mach_absolute_time()
 
@@ -600,7 +622,7 @@ final class PassThroughBridge: @unchecked Sendable {
         guard n > 0 else { return }
 
         // --- Meter from TAP input only (never test tone / Sweep) ---
-        let peak = Self.rmsPeak(abl: inABL, frames: n, interleaved: interleaved, channels: channelCount)
+        let peak = Self.rmsPeak(abl: inABL, from: tapStart, frames: n, interleaved: interleaved, channels: channelCount)
         meterLock.lock()
         meter.captureCallbacks &+= 1
         meter.renderCallbacks &+= 1
@@ -611,11 +633,12 @@ final class PassThroughBridge: @unchecked Sendable {
         meterLock.unlock()
 
         // --- Copy tap → output (same layout), then Sweep / test tone, then PEQ ---
-        let copyCount = min(inABL.count, outABL.count)
+        let copyCount = min(inABL.count - tapStart, outABL.count)
         var shortInput = false
         for c in 0..<copyCount {
-            guard let inData = inABL[c].mData, let outData = outABL[c].mData else { continue }
-            let bytes = min(Int(inABL[c].mDataByteSize), Int(outABL[c].mDataByteSize))
+            let tapBuffer = inABL[tapStart + c]
+            guard let inData = tapBuffer.mData, let outData = outABL[c].mData else { continue }
+            let bytes = min(Int(tapBuffer.mDataByteSize), Int(outABL[c].mDataByteSize))
             memcpy(outData, inData, bytes)
             if Int(outABL[c].mDataByteSize) > bytes {
                 memset(outData.advanced(by: bytes), 0, Int(outABL[c].mDataByteSize) - bytes)
@@ -883,24 +906,26 @@ final class PassThroughBridge: @unchecked Sendable {
 
     private static func rmsPeak(
         abl: UnsafeMutableAudioBufferListPointer,
+        from start: Int,
         frames: Int,
         interleaved: Bool,
         channels: Int
     ) -> Float {
-        guard frames > 0, !abl.isEmpty else { return 0 }
+        guard frames > 0, start >= 0, start < abl.count else { return 0 }
         var sum: Float = 0
         var count = 0
         if interleaved {
-            guard let data = abl.first?.mData?.assumingMemoryBound(to: Float.self) else { return 0 }
+            guard let data = abl[start].mData?.assumingMemoryBound(to: Float.self) else { return 0 }
             let ch = max(channels, 1)
-            let total = min(frames * ch, Int(abl[0].mDataByteSize) / MemoryLayout<Float>.size)
+            let total = min(frames * ch, Int(abl[start].mDataByteSize) / MemoryLayout<Float>.size)
             for i in 0..<total {
                 let s = data[i]
                 sum += s * s
             }
             count = total
         } else {
-            for buf in abl {
+            for index in start..<abl.count {
+                let buf = abl[index]
                 guard let data = buf.mData?.assumingMemoryBound(to: Float.self) else { continue }
                 let n = min(frames, Int(buf.mDataByteSize) / MemoryLayout<Float>.size)
                 for i in 0..<n {
@@ -919,6 +944,22 @@ final class PassThroughBridge: @unchecked Sendable {
         let bytes = [24, 16, 8, 0].map { UInt8((value >> UInt32($0)) & 0xFF) }
         let text = String(bytes: bytes, encoding: .ascii)?.trimmingCharacters(in: .whitespaces) ?? ""
         return text.isEmpty || value == 0 ? "unknown" : text
+    }
+
+    /// Input stream buffers of a device (0 for a plain DAC; an audio interface's inputs otherwise).
+    private static func inputBufferCount(_ id: AudioDeviceID) -> Int {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioDevicePropertyScopeInput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr,
+              size >= UInt32(MemoryLayout<AudioBufferList>.size) else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, raw) == noErr else { return 0 }
+        return Int(raw.assumingMemoryBound(to: AudioBufferList.self).pointee.mNumberBuffers)
     }
 
     private static func transportType(_ id: AudioDeviceID) -> UInt32 {

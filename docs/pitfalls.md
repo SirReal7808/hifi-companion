@@ -132,6 +132,22 @@ Each item is a regression we already paid for. Symptom → cause → **the fix w
 
 **Fix we keep:** `collectionBehavior` is `[.managed, .fullScreenAuxiliary, .fullScreenNone]` (not all Spaces; `testWindowDoesNotJoinAllSpaces`). Not `.moveToActiveSpace` either: such a window does not belong to its Space, so a three-finger swipe back to it activated Apple Music in front of the EQ (2026-11-23); `show()` builds a new window, so it still opens on the current Space. Safety net: on app activation and Dock reopen, `PEQPanelController.recoverIfLost` compares AppKit's `isVisible` with the WindowServer's on-screen flag and re-fronts the window, rebuilding it via `show()` if that fails; it logs `EQ lost by WindowServer` (category `PEQPanel`). It acts only on two lost readings 0.5 s apart (a Space switch still animating, a locked or sleeping screen are not losses), waits 1 s after `show()`, and rebuilds at most once per loss. That a one-Space window alone prevents the drop is not proven yet; the recovery is the real safety net.
 
+## Silent equalizer on an audio interface with inputs
+
+**Symptom:** with an Audient EVO8 as the output, turning the Parametric Equalizer on played nothing; off, Music played normally (2026-12-03 09:24, build 52). The log looked healthy (`Tap started: 44100 Hz, 6 ch`).
+
+**Cause:** the private aggregate holds the output device as a sub-device, so it also carries that device's **input** streams. Core Audio lists them before the tap in the IOProc's input list; the IOProc copied buffer 0 — the interface's mic / line inputs — to the output. Plain DACs (no inputs) never showed it.
+
+**Fix we keep:** read the tap from the **end** of the input list (`TapInputLayout.tapBufferStart`), so a wrong count of the device's inputs cannot point at them; `startLocked` logs `Aggregate input layout unexpected` if the aggregate does not hold inputs + tap. Never assume the tap is input buffer 0.
+
+## DAC flipped between 16 and 24 bit inside one track
+
+**Symptom:** repeated short dropouts in one track, again after pause / play, then clean (Audient EVO8, 2026-12-03 09:59–10:00, build 53). The log showed `Tap rebuild (sb-match)` six times with no `Track changed`, alternating 16 / 24-bit.
+
+**Cause:** Apple Music reports a track as ALAC 16-bit and AudioQueue 24-bit. On a DAC with only 24/32-bit modes both map to one container (the no-op fix above); the EVO8 offers 16 and 24, so each report was a real switch and a tap rebuild.
+
+**Fix we keep:** 16-bit sources go into the narrowest ≥ 24-bit container whenever the device offers one (`PhysicalFormatChooser.choose`). Do not bring back an exact 16-bit match.
+
 ## Related landmines (short)
 
 | Symptom | Keep |
