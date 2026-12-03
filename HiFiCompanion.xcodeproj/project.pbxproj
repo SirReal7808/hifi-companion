@@ -88,6 +88,7 @@
 		C5EF5F2A8158E0ECAB1C7396 /* PEQHeadroomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4C677F2153D5976D64D017 /* PEQHeadroomTests.swift */; };
 		C70BF11C4B89ACFDE3E9153E /* FormatParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2873AC21C90AD41C47930E19 /* FormatParserTests.swift */; };
 		CD2327E21E360DD62955BE8A /* FormatSwitchGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA6E92F2F3555BE3857B9D4 /* FormatSwitchGate.swift */; };
+		CEC34D0364EDDB6A301096E8 /* TapInputLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B9E075C57C07FCC7CD8430 /* TapInputLayoutTests.swift */; };
 		CF7B0D77413B6C4FD9391377 /* ExclusiveMusicLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50595FE87396430B32AC9310 /* ExclusiveMusicLock.swift */; };
 		D0A9D50616945116845929EF /* FormatSwitchGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDDD16862E26082361C2ED /* FormatSwitchGateTests.swift */; };
 		D1B15DD4BC45199839BA81D5 /* VirtualDeviceCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB589B52A88147505C2444F /* VirtualDeviceCatalog.swift */; };
@@ -174,6 +175,7 @@
 		90E5B3EF7D455C6B306CB7A8 /* MenuBarTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarTitle.swift; sourceTree = "<group>"; };
 		91E098C42CA3472F731D4E2A /* DeviceAudioClientProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceAudioClientProbe.swift; sourceTree = "<group>"; };
 		945397B41ADEA88A2EE951DA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		99B9E075C57C07FCC7CD8430 /* TapInputLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapInputLayoutTests.swift; sourceTree = "<group>"; };
 		9C323AE5040227D00914D927 /* PEQDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PEQDocument.swift; sourceTree = "<group>"; };
 		9DE746FD4CCB57004649BBDA /* NextTrackGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextTrackGuardTests.swift; sourceTree = "<group>"; };
 		A05D5EAC706049BC9C505352 /* EQProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EQProfile.swift; sourceTree = "<group>"; };
@@ -305,6 +307,7 @@
 				7B818E839624AF31A5C79DCD /* SettingsTabTests.swift */,
 				B97A0423770450275C1E7C9A /* SignalPathTests.swift */,
 				836CAE16460018071E3DE838 /* SweepOscillatorTests.swift */,
+				99B9E075C57C07FCC7CD8430 /* TapInputLayoutTests.swift */,
 				0DB8D2EFB36AF4882BE2C0BA /* VirtualDeviceCatalogTests.swift */,
 			);
 			path = HiFiCompanionTests;
@@ -501,6 +504,7 @@
 				17932CF20721CDF954607316 /* SignalPathTests.swift in Sources */,
 				9D46B2F244AA2F2EA1389ED3 /* SweepOscillator.swift in Sources */,
 				A7D52B3358274912A476B2FD /* SweepOscillatorTests.swift in Sources */,
+				CEC34D0364EDDB6A301096E8 /* TapInputLayoutTests.swift in Sources */,
 				D1B15DD4BC45199839BA81D5 /* VirtualDeviceCatalog.swift in Sources */,
 				452E28D478B0A809AB92B109 /* VirtualDeviceCatalogTests.swift in Sources */,
 			);
@@ -596,7 +600,7 @@
 				CODE_SIGN_ENTITLEMENTS = HiFiCompanion/HiFiCompanion.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -623,7 +627,7 @@
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
 				DEVELOPMENT_TEAM = 3R38CGHB29;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;

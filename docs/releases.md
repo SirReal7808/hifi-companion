@@ -19,6 +19,14 @@ All tags are annotated and reachable from `main`. **Do not delete them** unless 
 
 Note: the tagged builds still report `CFBundleShortVersionString` **0.1.0**. The marketing version became `0.2.0` when versioning moved to `project.yml` (2026-10-28, after the tag); the build number (19) is unchanged.
 
+### 0.5.2 — in development
+
+| Build | Stamp |
+|---|---|
+| 53 | `eq-liquid-glass-v1` |
+
+- **Build 53:** The equalizer now works with audio interfaces that also have inputs (for example the Audient EVO8). Before, turning the equalizer on with such an interface played no sound at all.
+
 ### 0.5.1 — 2026-11-23
 
 Second public release (PR #68): `HiFiCompanion-0.5.1.dmg` and `appcast.xml` on the GitHub Release; Sparkle offers it to 0.5.0 users. Notes as published: `~/Library/Application Support/HiFiCompanion/Releases/HiFiCompanion-0.5.1.md`.
