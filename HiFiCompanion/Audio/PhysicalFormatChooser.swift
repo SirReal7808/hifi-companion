@@ -22,9 +22,12 @@ enum PhysicalFormatChooser {
         return tapRunningOnDevice && abs(tapSampleRate - planned.sampleRate) < 1
     }
 
-    /// Prefers an exact bit-depth match at the requested rate.
-    /// For 16-bit sources when 16-bit is unavailable, prefers packing into a 24-bit (or wider) container
-    /// instead of downconverting.
+    /// 16-bit sources go into the narrowest 24-bit (or wider) container even when the device
+    /// offers 16-bit: the padding is lossless, the equalizer's Float32 output keeps its
+    /// resolution, and a 16-bit and a 24-bit report of one track (ALAC vs AudioQueue) land on
+    /// the same format — on a device with both (Audient EVO8) each disagreement used to switch
+    /// the DAC and rebuild the tap mid-track (2026-12-03 09:59, six gaps in one track).
+    /// Otherwise prefers an exact bit-depth match, then the next wider one.
     static func choose(
         requested: AudioFormatInfo,
         available: [AudioStreamBasicDescription]
@@ -32,7 +35,8 @@ enum PhysicalFormatChooser {
         let atRate = available.filter { abs($0.mSampleRate - requested.sampleRate) < 1.0 }
         guard !atRate.isEmpty else { return nil }
 
-        if let exact = atRate.first(where: { Int($0.mBitsPerChannel) == requested.bitDepth }) {
+        if requested.bitDepth > 16,
+           let exact = atRate.first(where: { Int($0.mBitsPerChannel) == requested.bitDepth }) {
             return exact
         }
 

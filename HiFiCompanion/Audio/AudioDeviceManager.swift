@@ -176,7 +176,7 @@ final class AudioDeviceManager {
     }
 
     /// Applies sample rate and, when possible, bit depth. Never forces an unsupported rate.
-    /// Prefers packing 16-bit into a 24-bit container over downconverting when 16-bit is unavailable.
+    /// 16-bit sources go into a 24-bit (or wider) container whenever one exists (`PhysicalFormatChooser.choose`).
     @discardableResult
     func apply(format: AudioFormatInfo, to deviceID: AudioDeviceID) throws -> AudioFormatInfo {
         let supportedRates = availableNominalSampleRates(deviceID)

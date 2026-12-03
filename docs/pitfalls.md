@@ -140,6 +140,14 @@ Each item is a regression we already paid for. Symptom → cause → **the fix w
 
 **Fix we keep:** read the tap from the **end** of the input list (`TapInputLayout.tapBufferStart`), so a wrong count of the device's inputs cannot point at them; `startLocked` logs `Aggregate input layout unexpected` if the aggregate does not hold inputs + tap. Never assume the tap is input buffer 0.
 
+## DAC flipped between 16 and 24 bit inside one track
+
+**Symptom:** repeated short dropouts in one track, again after pause / play, then clean (Audient EVO8, 2026-12-03 09:59–10:00, build 53). The log showed `Tap rebuild (sb-match)` six times with no `Track changed`, alternating 16 / 24-bit.
+
+**Cause:** Apple Music reports a track as ALAC 16-bit and AudioQueue 24-bit. On a DAC with only 24/32-bit modes both map to one container (the no-op fix above); the EVO8 offers 16 and 24, so each report was a real switch and a tap rebuild.
+
+**Fix we keep:** 16-bit sources go into the narrowest ≥ 24-bit container whenever the device offers one (`PhysicalFormatChooser.choose`). Do not bring back an exact 16-bit match.
+
 ## Related landmines (short)
 
 | Symptom | Keep |

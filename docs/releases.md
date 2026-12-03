@@ -24,7 +24,9 @@ Note: the tagged builds still report `CFBundleShortVersionString` **0.1.0**. The
 | Build | Stamp |
 |---|---|
 | 53 | `eq-liquid-glass-v1` |
+| 54 | `eq-liquid-glass-v1` |
 
+- **Build 54:** No more repeated short dropouts on audio interfaces that offer both 16-bit and 24-bit modes (Audient EVO8). Apple Music reports some tracks as both 16-bit and 24-bit, and each report switched the interface. 16-bit tracks now always play in the 24-bit mode, which carries them losslessly.
 - **Build 53:** The equalizer now works with audio interfaces that also have inputs (for example the Audient EVO8). Before, turning the equalizer on with such an interface played no sound at all.
 
 ### 0.5.1 — 2026-11-23
