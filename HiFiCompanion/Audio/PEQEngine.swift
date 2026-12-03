@@ -27,13 +27,26 @@ enum PEQHeadroom {
         guard hi > lo, sampleCount > 2 else { return 0 }
 
         // Read what the DSP runs at this rate (bands matched to the 44.1 kHz curve).
-        let active = ReferenceRateDesign.coefficients(bands.filter { !$0.isAudiblyFlat }, sampleRate: sampleRate)
+        let live = bands.filter { !$0.isAudiblyFlat }
+        let active = ReferenceRateDesign.coefficients(live, sampleRate: sampleRate)
         guard !active.isEmpty else { return 0 }
+        // A peaking cut never counts as boost (shelves are left alone: a cut shelf above Q ≈ 0.7
+        // really overshoots 0 dB before its corner, at every rate). Above 44.1 kHz the rate-matched fit leaves a cut's skirt a
+        // little above 0 dB: ≤ 0.02 dB in 20 Hz…20 kHz, up to ≈ 0.7 dB right below Nyquist for a
+        // deep cut near the top. Summed over Mert's nine-cut curve that read +0.11 dB, so Auto Gain
+        // set −0.1 dB and 0 dB warned "Clipping risk" with no band boosting (2026-12-03).
+        let isCut = live.map { $0.filterType == .peaking && $0.gainDB <= 0 }
 
         let logLo = log(lo)
         let logHi = log(hi)
         func gain(atLog x: Double) -> Double {
-            cascadeMagnitudeDB(sections: active, atHz: exp(x), sampleRate: sampleRate)
+            let hz = exp(x)
+            var sum = 0.0
+            for i in active.indices {
+                let db = active[i].magnitudeDB(atHz: hz, sampleRate: sampleRate)
+                sum += isCut[i] ? min(0, db) : db
+            }
+            return sum
         }
         let step = (logHi - logLo) / Double(sampleCount - 1)
         let grid = (0..<sampleCount).map { gain(atLog: logLo + Double($0) * step) }
@@ -125,7 +138,8 @@ enum PEQHeadroom {
 
     /// Peak boost for headroom decisions: the highest reading over the common rates and the live
     /// one. The same curve gives the same value whatever rate the track plays at, and it is never
-    /// below the live-rate reading, so Auto Gain stays clip-safe.
+    /// below the live-rate reading (except a peaking cut's fit skirt, see `peakBoostDB`: ≤ 0.02 dB
+    /// in the audible range), so Auto Gain stays clip-safe.
     static func headroomPeakBoostDB(bands: [EQBand], liveSampleRate: Double) -> Double {
         guard bands.contains(where: { !$0.isAudiblyFlat }) else { return 0 }
         var rates = headroomReferenceSampleRates
