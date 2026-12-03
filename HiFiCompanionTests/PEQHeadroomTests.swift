@@ -3,6 +3,36 @@ import XCTest
 final class PEQHeadroomTests: XCTestCase {
     private let sr = 48_000.0
 
+    /// Mert's "Edifier" curve (2026-12-03): nine cuts, the one boost disabled. Auto Gain must stay
+    /// at 0 dB and 0 dB must not warn, at every rate (the rate-matched fit used to lift cuts above 0).
+    func testCutOnlyCurveNeedsNoHeadroomAtAnyRate() {
+        let spec: [(Double, Double, Double, Bool)] = [
+            (95, -3.5, 2.7, true), (130, -3.0, 3.0, true), (1_170, -3.5, 4.3, true), (1_550, -3.4, 2.6, true),
+            (2_090, 1.7, 3.4, false), (3_200, -1.7, 2.6, true), (4_720, -4.5, 3.9, true), (7_700, -1.5, 3.0, true),
+            (10_000, -1.0, 2.0, true), (13_660, -2.2, 4.0, true),
+        ]
+        var bands = spec.map {
+            EQBand(id: UUID(), enabled: $0.3, filterType: .peaking, frequencyHz: $0.0, gainDB: $0.1, q: $0.2)
+        }
+        bands.append(EQBand(frequencyHz: 19_000, gainDB: -6, q: 0.7, filterType: .highShelf))
+        bands.append(EQBand(frequencyHz: 60, gainDB: -4, q: 0.7, filterType: .lowShelf))
+        for rate in PEQHeadroom.headroomReferenceSampleRates {
+            XCTAssertEqual(PEQHeadroom.peakBoostDB(bands: bands, sampleRate: rate), 0, "rate \(rate)")
+        }
+        let result = PEQHeadroom.applyBandChange(bands: bands, outputGainDB: 0, sampleRate: 96_000, autoOutputGain: true)
+        XCTAssertEqual(result.autoAdjustment, .leave)
+        XCTAssertEqual(result.outputGainDB, 0)
+        XCTAssertFalse(result.clippingWarning)
+    }
+
+    /// A cut shelf at high Q overshoots above 0 dB before its corner (real DSP output): still boost.
+    func testHighQCutShelfStillCountsAsBoost() {
+        let shelf = EQBand(frequencyHz: 1_000, gainDB: -6, q: 4, filterType: .lowShelf)
+        for rate in [44_100.0, 96_000] {
+            XCTAssertGreaterThan(PEQHeadroom.peakBoostDB(bands: [shelf], sampleRate: rate), 5, "rate \(rate)")
+        }
+    }
+
     func testFlatZeroOutHasNoWarning() {
         let bands = EQBand.defaultTenBands()
         XCTAssertEqual(PEQHeadroom.peakBoostDB(bands: bands, sampleRate: sr), 0, accuracy: 1e-9)
