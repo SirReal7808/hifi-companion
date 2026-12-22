@@ -46,7 +46,7 @@ Memory lives in Claude's memory directory (the index `MEMORY.md` is loaded every
 
 - Fix or delete memories that are now wrong (a bug fixed, a decision changed).
 - Add feedback Mert gave this session (corrections and confirmed approaches) to an existing file when one covers it.
-- Keep `project-state` memory to a few lines: latest release, in-development build, "see docs/status.md".
+- `project-state` memory only points to `docs/status.md`; never write release or build numbers there, they go stale.
 - Each `MEMORY.md` line stays one short hook.
 
 ## 5. Commit the handoff
